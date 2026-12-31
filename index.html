@@ -1,0 +1,311 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101326">
+  <title>STELLIVE SURVIVORS</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+
+    <header class="topbar">
+      <a class="brand" href="#" data-go="home">
+        <span class="brand-mark">S</span>
+        <span>
+          <b>STELLIVE</b>
+          <small>SURVIVORS</small>
+        </span>
+      </a>
+
+      <div class="resources">
+        <div class="resource">
+          <span>✦</span>
+          <b id="coin-count">1,000</b>
+          <small>코인</small>
+        </div>
+        <div class="resource">
+          <span>◆</span>
+          <b id="gem-count">0</b>
+          <small>크리스탈</small>
+        </div>
+      </div>
+    </header>
+
+    <main>
+
+      <!-- 홈 -->
+      <section id="home-screen" class="screen active">
+        <div class="hero">
+          <div class="hero-copy">
+            <div class="eyebrow">A FAN-MADE COLLECTION SURVIVAL GAME</div>
+
+            <h1>
+              당신의 최애와<br>
+              <em>새로운 모험을.</em>
+            </h1>
+
+            <p>
+              카드를 모으고 멤버를 성장시키고<br>
+              각자의 세계에서 몬스터를 물리쳐 봐!
+            </p>
+
+            <button class="primary-btn" data-go="members">
+              모험 시작하기 ↗
+            </button>
+          </div>
+
+          <div class="hero-art">
+            <div class="orbit"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="hero-emblem">S</div>
+            <div class="hero-star">✦</div>
+          </div>
+        </div>
+
+        <div class="home-grid">
+          <article class="feature-card">
+            <span class="feature-icon">▧</span>
+            <div>
+              <b>멤버 카드 수집</b>
+              <p>14명의 멤버 카드를 모으고 중복 카드로 강화해.</p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon">⌖</span>
+            <div>
+              <b>개인 전용 월드</b>
+              <p>멤버마다 다른 테마와 몬스터가 기다리고 있어.</p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-icon">⚔</span>
+            <div>
+              <b>생존 전투</b>
+              <p>적을 물리치고 경험치를 모아 레벨을 올려 봐.</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">YOUR JOURNEY</span>
+            <h2>모험 현황</h2>
+          </div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-card">
+            <small>보유 멤버</small>
+            <b id="owned-count">0 / 14</b>
+          </div>
+
+          <div class="stat-card">
+            <small>최고 레벨</small>
+            <b id="best-level">Lv. 1</b>
+          </div>
+
+          <div class="stat-card">
+            <small>총 처치 수</small>
+            <b id="total-kills">0</b>
+          </div>
+        </div>
+      </section>
+
+      <!-- 멤버 선택 -->
+      <section id="members-screen" class="screen">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">CHOOSE YOUR PARTNER</span>
+            <h1>멤버 선택</h1>
+            <p>멤버를 선택하면 해당 멤버의 전용 월드로 이동할 수 있어.</p>
+          </div>
+        </div>
+
+        <div class="filter-row" id="generation-filters">
+          <button class="filter active" data-filter="all">전체 14</button>
+          <button class="filter" data-filter="1기">EVERYS</button>
+          <button class="filter" data-filter="2기">UNIVERSE</button>
+          <button class="filter" data-filter="3기">Cliché</button>
+          <button class="filter" data-filter="4기">ABYSS</button>
+        </div>
+
+        <div id="member-grid" class="member-grid"></div>
+      </section>
+
+      <!-- 카드 보관함 -->
+      <section id="cards-screen" class="screen">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">COLLECTION ARCHIVE</span>
+            <h1>카드 보관함</h1>
+            <p>같은 멤버의 카드를 모아 등급을 강화해 봐.</p>
+          </div>
+
+          <button class="primary-btn compact" id="open-pack-top">
+            카드 뽑기 ✦
+          </button>
+        </div>
+
+        <div class="collection-note">
+          ✦ 같은 멤버 카드 3장을 사용하면 카드 랭크를 강화할 수 있어.
+        </div>
+
+        <div id="card-grid" class="card-grid"></div>
+      </section>
+
+      <!-- 전투 -->
+      <section id="battle-screen" class="screen">
+
+        <div class="battle-topline">
+          <button class="back-btn" data-go="members">← 멤버 선택</button>
+
+          <div class="battle-title">
+            <span class="eyebrow">MEMBER WORLD</span>
+            <h2 id="battle-world-name">월드</h2>
+          </div>
+
+          <div class="battle-level">
+            <span id="battle-level">Lv. 1</span>
+            <small id="battle-exp">0 / 50 EXP</small>
+          </div>
+        </div>
+
+        <div id="battle-field" class="battle-field theme-ice">
+
+          <div class="world-sun"></div>
+          <div class="world-mist mist-one"></div>
+          <div class="world-mist mist-two"></div>
+
+          <div class="world-label">
+            <span id="world-tag">WORLD 01</span>
+            <b id="world-subtitle">STARRY WORLD</b>
+          </div>
+
+          <div id="enemy-layer"></div>
+
+          <div id="player-character" class="player-character">
+            <div class="player-aura"></div>
+            <div class="player-glyph" id="player-glyph">S</div>
+            <div class="player-name" id="player-name">멤버</div>
+            <div class="hp-track">
+              <i id="player-hp-bar"></i>
+            </div>
+          </div>
+
+          <div class="battle-toast" id="battle-toast"></div>
+
+          <div class="battle-bottom-hint">
+            이동: 방향키 / WASD · 공격: 스페이스
+          </div>
+        </div>
+
+        <div class="battle-controls">
+
+          <div class="battle-info">
+            <b id="enemy-count">몬스터 0마리</b>
+            <small id="battle-tip">몬스터를 처치해 경험치를 얻어 봐.</small>
+          </div>
+
+          <div class="mobile-controls">
+
+            <div class="dpad">
+              <button data-move="up">▲</button>
+
+              <div>
+                <button data-move="left">◀</button>
+                <button data-move="down">▼</button>
+                <button data-move="right">▶</button>
+              </div>
+            </div>
+
+            <button id="attack-btn" class="attack-btn">
+              ⚔
+              <small>공격</small>
+            </button>
+
+          </div>
+
+          <button id="leave-battle" class="secondary-btn">
+            전투 종료
+          </button>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 하단 메뉴 -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-go="home">
+        <span>⌂</span>홈
+      </button>
+
+      <button class="nav-item" data-go="members">
+        <span>♙</span>멤버
+      </button>
+
+      <button class="nav-item" data-go="cards">
+        <span>▧</span>카드
+      </button>
+
+      <button class="nav-item" id="nav-pack">
+        <span>✦</span>뽑기
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- 카드 뽑기 창 -->
+  <div class="modal-backdrop" id="pack-modal" hidden>
+    <div class="modal pack-modal">
+
+      <button class="modal-close" data-close="pack-modal">×</button>
+
+      <span class="eyebrow">STELLIVE CARD PACK</span>
+
+      <h2>멤버 카드 뽑기</h2>
+
+      <div class="pack-art">
+        <div class="pack-card">S</div>
+      </div>
+
+      <p>14명의 멤버 중 한 명의 카드가 무작위로 등장해.</p>
+
+      <div class="rarity-line">
+        <span>일반 65%</span>
+        <span>레어 25%</span>
+        <span>에픽 8%</span>
+        <span>레전더리 2%</span>
+      </div>
+
+      <button class="primary-btn full" id="draw-one">
+        1회 뽑기 · 100 코인
+      </button>
+
+      <div class="draw-result" id="draw-result"></div>
+
+    </div>
+  </div>
+
+  <!-- 안내 창 -->
+  <div class="modal-backdrop" id="notice-modal" hidden>
+    <div class="modal notice-modal">
+      <button class="modal-close" data-close="notice-modal">×</button>
+
+      <div id="notice-content"></div>
+
+      <button class="primary-btn full" data-close="notice-modal">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+
+</body>
+</html>
