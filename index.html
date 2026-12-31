@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>스텔라이브 서바이버즈 (Stellive Survivors)</title>
+<style>
+  @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+
+  :root {
+    --bg-dark: #0b0e1d;
+    --panel-bg: rgba(18, 24, 48, 0.92);
+    --accent: #7b61ff;
+    --accent-glow: rgba(123, 97, 255, 0.5);
+    --gold: #ffd700;
+    --ssr: #ff6be0;
+    --sr: #5be2ff;
+    --text: #f0f4ff;
+  }
+
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: var(--bg-dark); color: var(--text); touch-action: none; }
+
+  #game-container { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* UI 오버레이 공통 */
+  .screen {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, rgba(25, 32, 70, 0.85), rgba(8, 10, 22, 0.96));
+    backdrop-filter: blur(8px); z-index: 10; padding: 20px; transition: opacity 0.25s;
+  }
+  .hidden { display: none !important; opacity: 0; pointer-events: none; }
+
+  /* 타이틀 & 버튼 */
+  .title-logo {
+    font-size: clamp(2rem, 6vw, 3.8rem); font-weight: 900; text-align: center;
+    background: linear-gradient(135deg, #fff 0%, #9fd8ff 45%, #ff8ae2 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 30px rgba(159, 216, 255, 0.35); margin-bottom: 8px;
+  }
+  .subtitle { font-size: 1rem; color: #a5b4fc; margin-bottom: 24px; letter-spacing: 2px; }
+
+  .currency-bar {
+    position: absolute; top: 16px; right: 20px; display: flex; gap: 12px; z-index: 20;
+    background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.15);
+    padding: 8px 16px; border-radius: 99px; font-weight: 700; color: var(--gold);
+  }
+
+  .btn {
+    padding: 14px 32px; font-size: 1.1rem; font-weight: 800; color: #fff;
+    border: none; border-radius: 14px; cursor: pointer;
+    background: linear-gradient(135deg, #6b5bff, #b04bff);
+    box-shadow: 0 6px 20px rgba(107, 91, 255, 0.45);
+    transition: transform 0.15s, box-shadow 0.15s; margin: 6px;
+  }
+  .btn:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 8px 25px rgba(176, 75, 255, 0.65); }
+  .btn:active { transform: scale(0.97); }
+  .btn-secondary { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.25); box-shadow: none; }
+  .btn-gold { background: linear-gradient(135deg, #ffb300, #ff6d00); box-shadow: 0 6px 20px rgba(255, 179, 0, 0.4); }
+
+  /* 카드 로스터 / 가챠 그리드 */
+  .roster-grid {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
+    max-width: 960px; max-height: 55vh; overflow-y: auto; padding: 10px; margin: 16px 0;
+  }
+  .char-card {
+    width: 155px; background: var(--panel-bg); border-radius: 16px; padding: 14px;
+    border: 2px solid rgba(255,255,255,0.15); cursor: pointer; position: relative;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+  }
+  .char-card:hover { transform: translateY(-4px); }
+  .char-card.selected { border-color: var(--gold); box-shadow: 0 0 20px rgba(255,215,0,0.45); }
+  .char-card.locked { filter: grayscale(0.85) opacity(0.55); }
+  .char-card.ssr { border-color: rgba(255, 107, 224, 0.7); }
+  .char-card.sr { border-color: rgba(91, 226, 255, 0.6); }
+
+  .char-avatar {
+    width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 2rem; margin-bottom: 10px;
+    box-shadow: 0 0 15px rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.5);
+  }
+  .rarity-badge {
+    position: absolute; top: 8px; left: 8px; font-size: 0.7rem; font-weight: 900;
+    padding: 2px 7px; border-radius: 6px;
+  }
+  .rarity-SSR { background: linear-gradient(90deg, #ff4dc4, #ff9900); color: #fff; }
+  .rarity-SR { background: #1e90ff; color: #fff; }
+  .lvl-badge { position: absolute; top: 8px; right: 8px; font-size: 0.75rem; font-weight: 800; color: var(--gold); }
+  .char-name { font-weight: 800; font-size: 1rem; margin-bottom: 4px; }
+  .char-weapon { font-size: 0.75rem; color: #a5b4fc; margin-bottom: 6px; }
+  .char-stat { font-size: 0.72rem; color: #d1d5db; line-height: 1.4; }
+
+  /* 가챠 연출 모달 */
+  #gacha-result {
+    background: rgba(5, 7, 18, 0.94); z-index: 30;
+  }
+  .gacha-card-anim {
+    animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  }
+  @keyframes popIn {
+    0% { transform: scale(0.2) rotateY(180deg); opacity: 0; }
+    100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+  }
+
+  /* 인게임 HUD */
+  #hud {
+    position: absolute; inset: 0; pointer-events: none; z-index: 5; padding: 16px;
+  }
+  .exp-bar-wrap {
+    position: absolute; top: 0; left: 0; width: 100%; height: 10px; background: rgba(0,0,0,0.6);
+  }
+  #exp-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8, #e879f9); transition: width 0.15s; }
+  .hud-top {
+    display: flex; justify-content: space-between; align-items: flex-start; margin-top: 12px;
+    font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+  }
+  .hp-wrap { width: 180px; height: 14px; background: rgba(0,0,0,0.6); border-radius: 7px; border: 1px solid rgba(255,255,255,0.2); overflow: hidden; margin-top: 6px; }
+  #hp-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #ff4b6e, #ff7b93); transition: width 0.1s; }
+  .hud-center { font-size: 1.5rem; color: #fff; text-align: center; }
+  .hud-right { text-align: right; color: var(--gold); }
+
+  /* 레벨업 스킬 선택 */
+  .skill-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 20px; }
+  .skill-card {
+    width: 220px; background: var(--panel-bg); border: 2px solid #5c6bc0; border-radius: 16px;
+    padding: 20px; text-align: center; cursor: pointer; transition: transform 0.15s, border-color 0.2s;
+  }
+  .skill-card:hover { transform: translateY(-6px); border-color: var(--gold); box-shadow: 0 0 25px rgba(255,215,0,0.35); }
+  .skill-icon { font-size: 2.5rem; margin-bottom: 10px; }
+  .skill-title { font-size: 1.15rem; font-weight: 800; color: #fff; margin-bottom: 8px; }
+  .skill-desc { font-size: 0.85rem; color: #cbd5e1; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 보유 재화 표시 -->
+  <div class="currency-bar" id="currency-bar">
+    <span>⭐ 별조각: <span id="star-count">300</span></span>
+  </div>
+
+  <!-- 메인 로비 화면 -->
+  <div id="lobby-screen" class="screen">
+    <div class="title-logo">STELLIVE SURVIVORS</div>
+    <div class="subtitle">팬메이드 카드 수집 · 서바이벌 액션</div>
+
+    <div class="roster-grid" id="roster-grid"></div>
+
+    <div>
+      <button class="btn" id="btn-start">⚔️ 출격하기</button>
+      <button class="btn btn-gold" id="btn-gacha">🎴 카드 뽑기 (100 ⭐)</button>
+    </div>
+  </div>
+
+  <!-- 가챠 결과 화면 -->
+  <div id="gacha-result" class="screen hidden">
+    <h2 style="margin-bottom: 20px; font-size: 1.8rem;">✨ 소환 결과 ✨</h2>
+    <div id="gacha-card-container"></div>
+    <button class="btn" id="btn-gacha-close" style="margin-top: 24px;">확인</button>
+  </div>
+
+  <!-- 인게임 HUD -->
+  <div id="hud" class="hidden">
+    <div class="exp-bar-wrap"><div id="exp-bar"></div></div>
+    <div class="hud-top">
+      <div>
+        <div id="hud-char-name" style="font-size: 1.1rem;">Lv.1 멤버</div>
+        <div class="hp-wrap"><div id="hp-bar"></div></div>
+      </div>
+      <div class="hud-center">
+        <div id="hud-timer">00:00</div>
+        <div style="font-size: 0.85rem; color: #94a3b8;">처치: <span id="hud-kills">0</span></div>
+      </div>
+      <div class="hud-right">
+        <div>⭐ +<span id="hud-stars">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 레벨업 스킬 선택 -->
+  <div id="levelup-screen" class="screen hidden">
+    <h2 style="color: var(--gold); font-size: 2rem;">LEVEL UP!</h2>
+    <p style="color: #cbd5e1; margin-top: 6px;">강화할 능력을 선택하세요</p>
+    <div class="skill-choices" id="skill-choices"></div>
+  </div>
+
+  <!-- 게임 오버 화면 -->
+  <div id="gameover-screen" class="screen hidden">
+    <h2 style="font-size: 2.5rem; color: #ff5c8a; margin-bottom: 10px;">작전 종료</h2>
+    <p id="gameover-stats" style="font-size: 1.2rem; line-height: 1.8; text-align: center; margin-bottom: 24px;"></p>
+    <button class="btn" id="btn-return-lobby">로비로 돌아가기</button>
+  </div>
+</div>
+
+<script>
+// === 1. 스텔라이브 멤버 데이터 ===
+// 추후 img 속성에 팬아트/SD 이미지 경로를 넣으면 캐릭터가 이미지로 표시됩니다.
+const MEMBERS = [
+  { id: 'yuni', name: '유니', rarity: 'SSR', color: '#c084fc', icon: '🦄', weapon: '유니콘 빔', baseHp: 110, baseDmg: 22, fireRate: 0.48, speed: 240, projType: 'beam', desc: '관통하는 마법 탄환 발사' },
+  { id: 'kanna', name: '칸나', rarity: 'SSR', color: '#f472b6', icon: '👑', weapon: '황제 소드파', baseHp: 125, baseDmg: 26, fireRate: 0.52, speed: 230, projType: 'wave', desc: '넓은 부채꼴 검기 발사' },
+  { id: 'lize', name: '리제', rarity: 'SR', color: '#ef4444', icon: '🦇', weapon: '블러드 나이프', baseHp: 100, baseDmg: 19, fireRate: 0.34, speed: 255, projType: 'spread', desc: '빠른 속도로 붉은 단검 투척' },
+  { id: 'hina', name: '히나', rarity: 'SR', color: '#38bdf8', icon: '❄️', weapon: '스타 라이플', baseHp: 105, baseDmg: 20, fireRate: 0.38, speed: 245, projType: 'burst', desc: '정교한 연속 별빛 사격' },
+  { id: 'mashiro', name: '마시로', rarity: 'SR', color: '#e2e8f0', icon: '🐱', weapon: '달빛 구슬', baseHp: 95, baseDmg: 18, fireRate: 0.42, speed: 250, projType: 'orbit', desc: '주변을 감도는 고양이 구슬' },
+  { id: 'tabi', name: '타비', rarity: 'SR', color: '#60a5fa', icon: '🌊', weapon: '워터 캐논', baseHp: 115, baseDmg: 24, fireRate: 0.55, speed: 235, projType: 'spread', desc: '시원한 물보라 탄환 확산' }
+];
+
+// === 2. 저장 데이터 (로컬 스토리지) ===
+let saveData = JSON.parse(localStorage.getItem('stellive_survivors_v1')) || {
+  stars: 300,
+  owned: { lize: 1 }, // 기본 지급 멤버: 리제 (원하는 멤버 id로 변경 가능)
+  selected: 'lize'
+};
+function persist() { localStorage.setItem('stellive_survivors_v1', JSON.stringify(saveData)); }
+
+// === 3. DOM 요소 & 캔버스 ===
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let width, height;
+function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+const $ = id => document.getElementById(id);
+
+// === 4. 로비 및 가챠 로직 ===
+function renderRoster() {
+  $('star-count').textContent = saveData.stars;
+  const grid = $('roster-grid');
+  grid.innerHTML = '';
+  MEMBERS.forEach(m => {
+    const lvl = saveData.owned[m.id] || 0;
+    const locked = lvl === 0;
+    const selected = saveData.selected === m.id;
+    const card = document.createElement('div');
+    card.className = `char-card ${m.rarity.toLowerCase()} ${locked ? 'locked' : ''} ${selected ? 'selected' : ''}`;
+    card.innerHTML = `
+      <span class="rarity-badge rarity-${m.rarity}">${m.rarity}</span>
+      ${!locked ? `<span class="lvl-badge">Lv.${lvl}</span>` : ''}
+      <div class="char-avatar" style="background:${m.color}33; border-color:${m.color}">${m.icon}</div>
+      <div class="char-name">${m.name}</div>
+      <div class="char-weapon">${m.weapon}</div>
+      <div class="char-stat">${locked ? '미보유 (뽑기 필요)' : `HP ${m.baseHp + (lvl-1)*15} · ATK ${m.baseDmg + (lvl-1)*4}`}</div>
+    `;
+    if (!locked) {
+      card.onclick = () => { saveData.selected = m.id; persist(); renderRoster(); };
+    }
+    grid.appendChild(card);
+  });
+}
+
+$('btn-gacha').onclick = () => {
+  if (saveData.stars < 100) { alert('별조각이 부족합니다! 전투로 별조각을 모아보세요.'); return; }
+  saveData.stars -= 100;
+  // SSR 30%, SR 70% 확률
+  const isSSR = Math.random() < 0.30;
+  const pool = MEMBERS.filter(m => m.rarity === (isSSR ? 'SSR' : 'SR'));
+  const pulled = pool[Math.floor(Math.random() * pool.length)];
+  const isDup = (saveData.owned[pulled.id] || 0) > 0;
+  saveData.owned[pulled.id] = (saveData.owned[pulled.id] || 0) + 1;
+  persist();
+  renderRoster();
+
+  const box = $('gacha-card-container');
+  box.innerHTML = `
+    <div class="char-card ${pulled.rarity.toLowerCase()} gacha-card-anim" style="width:210px; padding:24px; border-width:3px; box-shadow:0 0 40px ${pulled.color}88">
+      <span class="rarity-badge rarity-${pulled.rarity}">${pulled.rarity}</span>
+      <div class="char-avatar" style="width:90px; height:90px; font-size:2.8rem; background:${pulled.color}44; border-color:${pulled.color}">${pulled.icon}</div>
+      <div class="char-name" style="font-size:1.4rem;">${pulled.name}</div>
+      <div class="char-weapon" style="font-size:0.9rem;">${pulled.weapon}</div>
+      <div style="margin-top:8px; font-weight:800; color:${isDup ? '#ffd700' : '#4ade80'}">
+        ${isDup ? `중복 획득! Lv.${saveData.owned[pulled.id]} 강화!` : '신규 멤버 합류!'}
+      </div>
+    </div>
+  `;
+  $('gacha-result').classList.remove('hidden');
+};
+$('btn-gacha-close').onclick = () => $('gacha-result').classList.add('hidden');
+
+// === 5. 인게임 상태 & 입력 ===
+let state = 'lobby'; // lobby, playing, levelup, gameover
+let player, enemies, projectiles, gems, particles, gameTime, kills, earnedStars, spawnTimer, orbitAngle = 0;
+let keys = {}, joy = { active: false, sx: 0, sy: 0, dx: 0, dy: 0 };
+
+window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+canvas.addEventListener('touchstart', e => {
+  if (state !== 'playing') return;
+  const t = e.touches[0];
+  joy.active = true; joy.sx = t.clientX; joy.sy = t.clientY; joy.dx = 0; joy.dy = 0;
+});
+canvas.addEventListener('touchmove', e => {
+  if (!joy.active) return;
+  const t = e.touches[0];
+  joy.dx = t.clientX - joy.sx; joy.dy = t.clientY - joy.sy;
+  const d = Math.hypot(joy.dx, joy.dy);
+  if (d > 50) { joy.dx = (joy.dx/d)*50; joy.dy = (joy.dy/d)*50; }
+});
+canvas.addEventListener('touchend', () => { joy.active = false; joy.dx = 0; joy.dy = 0; });
+
+// 스킬 풀
+const UPGRADES = [
+  { id: 'dmg', icon: '⚔️', name: '공격력 강화', desc: '공격력이 +22% 증가합니다.' },
+  { id: 'rate', icon: '⚡', name: '공격 속도', desc: '공격 쿨타임이 15% 감소합니다.' },
+  { id: 'multi', icon: '✨', name: '멀티 샷', desc: '발사체 개수가 +1 증가합니다.' },
+  { id: 'speed', icon: '👟', name: '기동력 향상', desc: '이동 속도가 +15% 증가합니다.' },
+  { id: 'heal', icon: '💖', name: '체력 회복 & 최대치', desc: '최대 체력 +25 및 40% 회복.' },
+  { id: 'magnet', icon: '🧲', name: '자석 범위', desc: '경험치 흡수 범위가 +40% 확장.' }
+];
+
+function startGame() {
+  const m = MEMBERS.find(x => x.id === saveData.selected) || MEMBERS[2];
+  const cardLvl = saveData.owned[m.id] || 1;
+  player = {
+    x: 0, y: 0, r: 20, member: m,
+    hp: m.baseHp + (cardLvl - 1) * 15, maxHp: m.baseHp + (cardLvl - 1) * 15,
+    dmg: m.baseDmg + (cardLvl - 1) * 4, fireRate: m.fireRate, speed: m.speed,
+    projCount: 1, magnet: 95, lvl: 1, exp: 0, maxExp: 50, fireTimer: 0, invuln: 0
+  };
+  enemies = []; projectiles = []; gems = []; particles = [];
+  gameTime = 0; kills = 0; earnedStars = 0; spawnTimer = 0;
+  state = 'playing';
+  $('lobby-screen').classList.add('hidden');
+  $('gameover-screen').classList.add('hidden');
+  $('currency-bar').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  $('hud-char-name').textContent = `Lv.1 ${m.name}`;
+  updateHUD();
+}
+
+$('btn-start').onclick = startGame;
+$('btn-return-lobby').onclick = () => {
+  state = 'lobby';
+  $('gameover-screen').classList.add('hidden');
+  $('lobby-screen').classList.remove('hidden');
+  $('currency-bar').classList.remove('hidden');
+  renderRoster();
+};
+
+function spawnParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 60 + Math.random() * 140;
+    particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, life: 0.35 + Math.random()*0.25, maxLife: 0.6, color, r: 2 + Math.random()*3 });
+  }
+}
+
+function updateHUD() {
+  $('hp-bar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+  $('exp-bar').style.width = `${Math.min(100, (player.exp / player.maxExp) * 100)}%`;
+  $('hud-char-name').textContent = `Lv.${player.lvl} ${player.member.name}`;
+  const mins = String(Math.floor(gameTime / 60)).padStart(2, '0');
+  const secs = String(Math.floor(gameTime % 60)).padStart(2, '0');
+  $('hud-timer').textContent = `${mins}:${secs}`;
+  $('hud-kills').textContent = kills;
+  $('hud-stars').textContent = earnedStars;
+}
+
+function showLevelUp() {
+  state = 'levelup';
+  const box = $('skill-choices');
+  box.innerHTML = '';
+  const choices = [...UPGRADES].sort(() => Math.random() - 0.5).slice(0, 3);
+  choices.forEach(u => {
+    const el = document.createElement('div');
+    el.className = 'skill-card';
+    el.innerHTML = `<div class="skill-icon">${u.icon}</div><div class="skill-title">${u.name}</div><div class="skill-desc">${u.desc}</div>`;
+    el.onclick = () => {
+      if (u.id === 'dmg') player.dmg *= 1.22;
+      if (u.id === 'rate') player.fireRate = Math.max(0.12, player.fireRate * 0.85);
+      if (u.id === 'multi') player.projCount += 1;
+      if (u.id === 'speed') player.speed *= 1.15;
+      if (u.id === 'heal') { player.maxHp += 25; player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.4); }
+      if (u.id === 'magnet') player.magnet *= 1.4;
+      $('levelup-screen').classList.add('hidden');
+      state = 'playing';
+      updateHUD();
+    };
+    box.appendChild(el);
+  });
+  $('levelup-screen').classList.remove('hidden');
+}
+
+// === 6. 메인 게임 루프 ===
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (state === 'playing') {
+    update(dt);
+    draw();
+  } else if (state === 'lobby') {
+    drawLobbyBg(now);
+  }
+  requestAnimationFrame(loop);
+}
+
+function drawLobbyBg(now) {
+  ctx.fillStyle = '#0b0e1d';
+  ctx.fillRect(0, 0, width, height);
+  // 은은한 별빛 배경
+  for (let i = 0; i < 40; i++) {
+    const x = (Math.sin(i * 78.233) * 0.5 + 0.5) * width;
+    const y = ((Math.cos(i * 12.989) * 0.5 + 0.5) * height + now * 0.02 * (1 + i%3)) % height;
+    ctx.fillStyle = `rgba(180, 210, 255, ${0.2 + (i%5)*0.12})`;
+    ctx.beginPath(); ctx.arc(x, y, 1 + (i%2), 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function update(dt) {
+  gameTime += dt;
+  orbitAngle += dt * 3.5;
+
+  // 플레이어 이동
+  let mx = 0, my = 0;
+  if (keys['w'] || keys['arrowup']) my -= 1;
+  if (keys['s'] || keys['arrowdown']) my += 1;
+  if (keys['a'] || keys['arrowleft']) mx -= 1;
+  if (keys['d'] || keys['arrowright']) mx += 1;
+  if (joy.active) { mx = joy.dx / 50; my = joy.dy / 50; }
+  const len = Math.hypot(mx, my);
+  if (len > 0) { player.x += (mx / len) * player.speed * dt; player.y += (my / len) * player.speed * dt; }
+  if (player.invuln > 0) player.invuln -= dt;
+
+  // 적 스폰 (시간에 따라 증가)
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    const count = 1 + Math.floor(gameTime / 18);
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.hypot(width, height) * 0.55 + 40;
+      const isBoss = gameTime > 25 && Math.random() < 0.06;
+      enemies.push({
+        x: player.x + Math.cos(angle) * dist,
+        y: player.y + Math.sin(angle) * dist,
+        r: isBoss ? 28 : 14 + Math.random() * 6,
+        hp: (isBoss ? 180 : 28) * (1 + gameTime * 0.035),
+        maxHp: (isBoss ? 180 : 28) * (1 + gameTime * 0.035),
+        speed: isBoss ? 82 : 95 + Math.random() * 30 + gameTime * 0.4,
+        color: isBoss ? '#ff3864' : '#7c3aed',
+        dmg: isBoss ? 22 : 10,
+        isBoss
+      });
+    }
+    spawnTimer = Math.max(0.28, 1.15 - gameTime * 0.012);
+  }
+
+  // 자동 공격
+  player.fireTimer -= dt;
+  if (player.fireTimer <= 0 && enemies.length > 0) {
+    player.fireTimer = player.fireRate;
+    let nearest = enemies[0], minDist = Infinity;
+    for (const e of enemies) {
+      const d = Math.hypot(e.x - player.x, e.y - player.y);
+      if (d < minDist) { minDist = d; nearest = e; }
+    }
+    const baseAngle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+    for (let i = 0; i < player.projCount; i++) {
+      const spread = (i - (player.projCount - 1) / 2) * 0.16;
+      const a = baseAngle + spread;
+      projectiles.push({
+        x: player.x, y: player.y,
+        vx: Math.cos(a) * 560, vy: Math.sin(a) * 560,
+        r: 7, dmg: player.dmg, life: 1.4, pierce: player.member.projType === 'beam' ? 2 : 0,
+        color: player.member.color
+      });
+    }
+  }
+
+  // 발사체 이동 & 충돌
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.life <= 0) { projectiles.splice(i, 1); continue; }
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      const e = enemies[j];
+      if (Math.hypot(p.x - e.x, p.y - e.y) < p.r + e.r) {
+        e.hp -= p.dmg;
+        spawnParticles(p.x, p.y, p.color, 4);
+        if (p.pierce > 0) p.pierce--; else { projectiles.splice(i, 1); }
+        if (e.hp <= 0) killEnemy(j);
+        break;
+      }
+    }
+  }
+
+  // 적 이동 & 플레이어 피격
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    const a = Math.atan2(player.y - e.y, player.x - e.x);
+    e.x += Math.cos(a) * e.speed * dt;
+    e.y += Math.sin(a) * e.speed * dt;
+    if (Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r) {
+      if (player.invuln <= 0) {
+        player.hp -= e.dmg;
+        player.invuln = 0.45;
+        spawnParticles(player.x, player.y, '#ff4b6e', 10);
+        if (player.hp <= 0) { gameOver(); return; }
+      }
+    }
+  }
+
+  // 경험치 젬
+  for (let i = gems.length - 1; i >= 0; i--) {
+    const g = gems[i];
+    const d = Math.hypot(player.x - g.x, player.y - g.y);
+    if (d < player.magnet) {
+      const a = Math.atan2(player.y - g.y, player.x - g.x);
+      g.x += Math.cos(a) * 380 * dt; g.y += Math.sin(a) * 380 * dt;
+    }
+    if (d < player.r + 10) {
+      player.exp += g.val;
+      gems.splice(i, 1);
+      if (player.exp >= player.maxExp) {
+        player.exp -= player.maxExp;
+        player.lvl++;
+        player.maxExp = Math.floor(player.maxExp * 1.35);
+        showLevelUp();
+      }
+    }
+  }
+
+  // 파티클
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+  updateHUD();
+}
+
+function killEnemy(idx) {
+  const e = enemies[idx];
+  spawnParticles(e.x, e.y, e.color, e.isBoss ? 22 : 10);
+  gems.push({ x: e.x, y: e.y, val: e.isBoss ? 45 : 15, color: e.isBoss ? '#ffd700' : '#38bdf8' });
+  kills++;
+  earnedStars += e.isBoss ? 20 : 2;
+  enemies.splice(idx, 1);
+}
+
+function gameOver() {
+  state = 'gameover';
+  saveData.stars += earnedStars;
+  persist();
+  $('hud').classList.add('hidden');
+  const mins = String(Math.floor(gameTime / 60)).padStart(2, '0');
+  const secs = String(Math.floor(gameTime % 60)).padStart(2, '0');
+  $('gameover-stats').innerHTML = `생존 시간: ${mins}:${secs}<br>처치한 적: ${kills}마리<br>획득한 별조각: <span style="color:#ffd700">+${earnedStars} ⭐</span>`;
+  $('gameover-screen').classList.remove('hidden');
+}
+
+function draw() {
+  ctx.fillStyle = '#0f1328';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.save();
+  const cx = width / 2 - player.x, cy = height / 2 - player.y;
+  ctx.translate(cx, cy);
+
+  // 배경 그리드
+  const gridSize = 64;
+  const startX = Math.floor((player.x - width/2) / gridSize) * gridSize;
+  const startY = Math.floor((player.y - height/2) / gridSize) * gridSize;
+  ctx.strokeStyle = 'rgba(123, 97, 255, 0.12)';
+  ctx.lineWidth = 1;
+  for (let x = startX; x < player.x + width/2 + gridSize; x += gridSize) {
+    ctx.beginPath(); ctx.moveTo(x, startY); ctx.lineTo(x, player.y + height/2 + gridSize); ctx.stroke();
+  }
+  for (let y = startY; y < player.y + height/2 + gridSize; y += gridSize) {
+    ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(player.x + width/2 + gridSize, y); ctx.stroke();
+  }
+
+  // 경험치 젬
+  gems.forEach(g => {
+    ctx.fillStyle = g.color;
+    ctx.beginPath(); ctx.moveTo(g.x, g.y - 7); ctx.lineTo(g.x + 6, g.y); ctx.lineTo(g.x, g.y + 7); ctx.lineTo(g.x - 6, g.y); ctx.closePath(); ctx.fill();
+  });
+
+  // 적
+  enemies.forEach(e => {
+    ctx.fillStyle = e.color;
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+    if (e.isBoss) {
+      ctx.fillStyle = '#000'; ctx.fillRect(e.x - 20, e.y - e.r - 12, 40, 5);
+      ctx.fillStyle = '#ff3864'; ctx.fillRect(e.x - 20, e.y - e.r - 12, 40 * (e.hp/e.maxHp), 5);
+    }
+  });
+
+  // 발사체
+  projectiles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+
+  // 파티클
+  particles.forEach(pt => {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // 플레이어
+  if (player.invuln <= 0 || Math.floor(player.invuln * 20) % 2 === 0) {
+    ctx.fillStyle = player.member.color + '44';
+    ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#1e2240';
+    ctx.strokeStyle = player.member.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.font = '24px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(player.member.icon, player.x, player.y + 1);
+  }
+
+  ctx.restore();
+}
+
+renderRoster();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
